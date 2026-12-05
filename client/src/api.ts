@@ -73,7 +73,6 @@ export const api = {
 
   getProducts: () => request<ApiProduct[]>('/products'),
 
-  getLowStockProducts: () => request<ApiProduct[]>('/products/low-stock'),
 
   getSales: () => request<ApiSale[]>('/sales'),
 
