@@ -2,6 +2,8 @@
 import { useMemo, useState } from 'react'
 import './App.css'
 
+type Page = 'Sell' | 'Inventory' | 'Sales' | 'Insights'
+
 type Product = {
   id: number
   name: string
@@ -12,8 +14,13 @@ type Product = {
   description: string
 }
 
+type CartItem = {
+  productId: number
+  quantity: number
+}
+
 type Sale = {
-  id: string
+  id: number
   amount: number
   method: string
   items: number
@@ -23,241 +30,263 @@ type Sale = {
 const initialProducts: Product[] = [
   {
     id: 1,
-    name: 'Wireless Headphones',
-    category: 'Electronics',
-    price: 4500,
-    stock: 12,
-    emoji: '🎧',
-    description: 'Comfortable wireless headphones with clear sound, a built-in microphone and a long-lasting battery. Ideal for music, calls and everyday use.',
+    name: 'Fresh Milk 500ml',
+    category: 'Groceries',
+    price: 65,
+    stock: 24,
+    emoji: '🥛',
+    description: 'Fresh, quality milk for everyday use.',
   },
   {
     id: 2,
-    name: 'Cotton T-Shirt',
-    category: 'Clothing',
-    price: 1200,
-    stock: 25,
-    emoji: '👕',
-    description: 'A soft, breathable cotton T-shirt designed for everyday comfort. Easy to pair with jeans, shorts or casual outfits.',
+    name: 'White Bread',
+    category: 'Bakery',
+    price: 70,
+    stock: 18,
+    emoji: '🍞',
+    description: 'Soft, freshly baked white bread.',
   },
   {
     id: 3,
-    name: 'USB-C Charger',
-    category: 'Electronics',
-    price: 1500,
-    stock: 3,
-    emoji: '🔌',
-    description: 'A compact USB-C charger for compatible phones and devices. Convenient for home, office and travel use.',
+    name: 'Sugar 1kg',
+    category: 'Groceries',
+    price: 180,
+    stock: 12,
+    emoji: '🍚',
+    description: 'Quality household white sugar.',
   },
   {
     id: 4,
-    name: 'Notebook A5',
-    category: 'Stationery',
-    price: 250,
-    stock: 40,
-    emoji: '📓',
-    description: 'A practical A5 notebook for taking notes, planning tasks, journaling and keeping everyday records.',
+    name: 'Cooking Oil 1L',
+    category: 'Groceries',
+    price: 320,
+    stock: 8,
+    emoji: '🫒',
+    description: 'Cooking oil for everyday meal preparation.',
   },
   {
     id: 5,
-    name: 'Water Bottle',
-    category: 'Accessories',
-    price: 800,
-    stock: 18,
-    emoji: '🧴',
-    description: 'A reusable water bottle for carrying drinks to work, school, the gym or when travelling.',
+    name: ' Bottled Water 1L',
+    category: 'Drinks',
+    price: 60,
+    stock: 30,
+    emoji: '💧',
+    description: 'Refreshing bottled drinking water.',
   },
   {
     id: 6,
-    name: 'Smart Watch',
-    category: 'Electronics',
-    price: 6500,
-    stock: 7,
-    emoji: '⌚',
-    description: 'A stylish smartwatch for keeping track of daily activity and viewing notifications while on the move.',
+    name: 'Bathing Soap',
+    category: 'Personal Care',
+    price: 100,
+    stock: 5,
+    emoji: '🧼',
+    description: 'Everyday bathing soap.',
   },
   {
     id: 7,
-    name: 'Denim Jeans',
-    category: 'Clothing',
-    price: 2800,
-    stock: 14,
-    emoji: '👖',
-    description: 'Classic denim jeans designed for everyday wear, with a versatile style that works for casual occasions.',
+    name: 'Toothpaste',
+    category: 'Personal Care',
+    price: 150,
+    stock: 3,
+    emoji: '🪥',
+    description: 'Daily toothpaste for oral hygiene.',
   },
   {
     id: 8,
-    name: 'Backpack',
-    category: 'Accessories',
-    price: 2200,
-    stock: 2,
-    emoji: '🎒',
-    description: 'A practical everyday backpack with space for personal essentials, books and other items.',
+    name: 'Potato Crisps',
+    category: 'Snacks',
+    price: 50,
+    stock: 16,
+    emoji: '🍟',
+    description: 'Crispy and tasty potato snack.',
   },
+]
+
+const initialSales: Sale[] = [
+  { id: 1001, amount: 450, method: 'Cash', items: 4, time: 'Today, 9:15 AM' },
+  { id: 1002, amount: 780, method: 'M-Pesa', items: 5, time: 'Today, 10:32 AM' },
+  { id: 1003, amount: 250, method: 'Cash', items: 2, time: 'Today, 11:08 AM' },
 ]
 
 const money = (amount: number) =>
   `KSh ${amount.toLocaleString('en-KE')}`
 
 function App() {
-  const [page, setPage] = useState('Sell')
-  const [products, setProducts] = useState(initialProducts)
-  const [cart, setCart] = useState<{ productId: number; quantity: number }[]>([])
-  const [category, setCategory] = useState('All')
+  const [page, setPage] = useState<Page>('Sell')
+  const [products, setProducts] = useState<Product[]>(initialProducts)
+  const [cart, setCart] = useState<CartItem[]>([])
+  const [sales, setSales] = useState<Sale[]>(initialSales)
+
   const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('All')
+
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [detailQuantity, setDetailQuantity] = useState(1)
-  const [paymentMethod, setPaymentMethod] = useState('M-Pesa')
+
+  const [paymentMethod, setPaymentMethod] = useState('Cash')
   const [showPayment, setShowPayment] = useState(false)
+
+  const [showProductForm, setShowProductForm] = useState(false)
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+
+  const [productForm, setProductForm] = useState({
+    name: '',
+    category: '',
+    price: '',
+    stock: '',
+    emoji: '📦',
+    description: '',
+  })
+
   const [notice, setNotice] = useState('')
 
-  const [sales, setSales] = useState<Sale[]>([
-    { id: 'BT-1001', amount: 4500, method: 'M-Pesa', items: 1, time: '10:42 AM' },
-    { id: 'BT-1002', amount: 2800, method: 'Cash', items: 2, time: '11:15 AM' },
-  ])
-
-  const categories = ['All', ...new Set(products.map((product) => product.category))]
+  const categories = [
+    'All',
+    ...new Set(products.map((product) => product.category)),
+  ]
 
   const filteredProducts = products.filter((product) => {
+    const matchesSearch = product.name
+      .toLowerCase()
+      .includes(search.toLowerCase())
+
     const matchesCategory =
       category === 'All' || product.category === category
 
-    const matchesSearch =
-      product.name.toLowerCase().includes(search.toLowerCase())
-
-    return matchesCategory && matchesSearch
+    return matchesSearch && matchesCategory
   })
 
-  const cartItems = useMemo(
-    () =>
-      cart.map((line) => ({
-        ...line,
-        product: products.find(
-          (product) => product.id === line.productId
-        )!,
-      })),
-    [cart, products]
+  const cartDetails = cart
+    .map((item) => {
+      const product = products.find((p) => p.id === item.productId)
+      return product ? { ...product, quantity: item.quantity } : null
+    })
+    .filter((item) => item !== null)
+
+  const cartTotal = cartDetails.reduce(
+    (total, item) => total + item.price * item.quantity,
+    0,
   )
 
-  const totalItems = cart.reduce(
-    (sum, item) => sum + item.quantity,
-    0
+  const cartItemCount = cart.reduce(
+    (total, item) => total + item.quantity,
+    0,
   )
 
-  const total = cartItems.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
-  )
+  const todaySales = sales.reduce((total, sale) => total + sale.amount, 0)
 
-  const lowStock = products.filter((product) => product.stock <= 5)
+  const lowStockProducts = products.filter((product) => product.stock <= 5)
+
+  const topSellingProducts = useMemo(() => {
+    const quantities = new Map<number, number>()
+
+    sales.forEach((sale) => {
+      // Demo sales are used for the sales summary.
+      // Product-level sales tracking will be connected to the backend later.
+      quantities.set(sale.id, sale.items)
+    })
+
+    return quantities
+  }, [sales])
+
+  function showNotice(message: string) {
+    setNotice(message)
+  }
 
   function openProductDetails(product: Product) {
     setSelectedProduct(product)
     setDetailQuantity(1)
-    setNotice('')
   }
 
   function addToCart(product: Product, quantity = 1) {
-    const existingItem = cart.find(
-      (item) => item.productId === product.id
-    )
-
-    const currentQuantity = existingItem?.quantity ?? 0
-    const requestedQuantity = currentQuantity + quantity
-
     if (quantity < 1) return
 
-    if (requestedQuantity > product.stock) {
-      setNotice(`Only ${product.stock} units of ${product.name} are available.`)
+    const currentQuantity =
+      cart.find((item) => item.productId === product.id)?.quantity ?? 0
+
+    if (currentQuantity + quantity > product.stock) {
+      showNotice(`Only ${product.stock} units of ${product.name} are available.`)
       return
     }
 
     setCart((current) => {
       const existing = current.find(
-        (item) => item.productId === product.id
+        (item) => item.productId === product.id,
       )
 
       if (existing) {
         return current.map((item) =>
           item.productId === product.id
             ? { ...item, quantity: item.quantity + quantity }
-            : item
+            : item,
         )
       }
 
-      return [
-        ...current,
-        { productId: product.id, quantity },
-      ]
+      return [...current, { productId: product.id, quantity }]
     })
 
     setSelectedProduct(null)
-    setDetailQuantity(1)
-    setNotice(`${product.name} added to your order.`)
+    showNotice(`${product.name} added to the order.`)
   }
 
-  function changeQuantity(productId: number, amount: number) {
-    const product = products.find(
-      (item) => item.id === productId
-    )
-
-    if (!product) return
-
-    const cartItem = cart.find(
-      (item) => item.productId === productId
-    )
-
-    if (!cartItem) return
-
-    const newQuantity = cartItem.quantity + amount
-
-    if (newQuantity > product.stock) {
-      setNotice(`Only ${product.stock} units of ${product.name} are available.`)
-      return
-    }
-
+  function changeQuantity(productId: number, change: number) {
     setCart((current) =>
       current
-        .map((item) =>
-          item.productId === productId
-            ? { ...item, quantity: item.quantity + amount }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    )
+        .map((item) => {
+          if (item.productId !== productId) return item
 
-    setNotice('')
+          const product = products.find((p) => p.id === productId)
+          const nextQuantity = item.quantity + change
+
+          if (nextQuantity > (product?.stock ?? 0)) {
+            showNotice('You cannot add more than the available stock.')
+            return item
+          }
+
+          return { ...item, quantity: nextQuantity }
+        })
+        .filter((item) => item.quantity > 0),
+    )
+  }
+
+  function removeFromCart(productId: number) {
+    setCart((current) =>
+      current.filter((item) => item.productId !== productId),
+    )
   }
 
   function completeSale() {
-    if (cart.length === 0) return
+    if (cart.length === 0) {
+      showNotice('Your order is empty.')
+      return
+    }
 
     const sale: Sale = {
-      id: `BT-${Date.now().toString().slice(-6)}`,
-      amount: total,
+      id: Date.now(),
+      amount: cartTotal,
       method: paymentMethod,
-      items: totalItems,
-      time: new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      items: cartItemCount,
+      time: new Date().toLocaleString(),
     }
+
+    setSales((current) => [sale, ...current])
 
     setProducts((current) =>
       current.map((product) => {
-        const sold = cart.find(
-          (item) => item.productId === product.id
+        const soldItem = cart.find(
+          (item) => item.productId === product.id,
         )
 
-        return sold
-          ? { ...product, stock: product.stock - sold.quantity }
+        return soldItem
+          ? { ...product, stock: product.stock - soldItem.quantity }
           : product
-      })
+      }),
     )
 
-    setSales((current) => [sale, ...current])
     setCart([])
     setShowPayment(false)
-    setNotice(`Sale completed successfully! Receipt: ${sale.id}`)
+    setPage('Sell')
+    showNotice('Sale completed successfully!')
   }
 
   function addStock(productId: number) {
@@ -265,259 +294,317 @@ function App() {
       current.map((product) =>
         product.id === productId
           ? { ...product, stock: product.stock + 5 }
-          : product
-      )
+          : product,
+      ),
     )
 
-    setNotice('Stock updated successfully. Added 5 units.')
+    showNotice('5 units added to stock.')
+  }
+
+  function openAddProduct() {
+    setEditingProduct(null)
+
+    setProductForm({
+      name: '',
+      category: '',
+      price: '',
+      stock: '',
+      emoji: '📦',
+      description: '',
+    })
+
+    setShowProductForm(true)
+  }
+
+  function openEditProduct(product: Product) {
+    setEditingProduct(product)
+
+    setProductForm({
+      name: product.name,
+      category: product.category,
+      price: String(product.price),
+      stock: String(product.stock),
+      emoji: product.emoji,
+      description: product.description,
+    })
+
+    setShowProductForm(true)
+  }
+
+  function saveProduct() {
+    const name = productForm.name.trim()
+    const productCategory = productForm.category.trim()
+    const description = productForm.description.trim()
+    const price = Number(productForm.price)
+    const stock = Number(productForm.stock)
+
+    if (!name || !productCategory || !description) {
+      showNotice('Please complete all product fields.')
+      return
+    }
+
+    if (
+      productForm.price.trim() === '' ||
+      !Number.isFinite(price) ||
+      price <= 0
+    ) {
+      showNotice('Enter a valid selling price greater than zero.')
+      return
+    }
+
+    if (
+      productForm.stock.trim() === '' ||
+      !Number.isInteger(stock) ||
+      stock < 0
+    ) {
+      showNotice('Enter a valid whole number for stock.')
+      return
+    }
+
+    if (editingProduct) {
+      setProducts((current) =>
+        current.map((product) =>
+          product.id === editingProduct.id
+            ? {
+                ...product,
+                name,
+                category: productCategory,
+                description,
+                price,
+                stock,
+                emoji: productForm.emoji || '📦',
+              }
+            : product,
+        ),
+      )
+
+      showNotice(`${name} updated successfully.`)
+    } else {
+      const newProduct: Product = {
+        id: Date.now(),
+        name,
+        category: productCategory,
+        description,
+        price,
+        stock,
+        emoji: productForm.emoji || '📦',
+      }
+
+      setProducts((current) => [...current, newProduct])
+      showNotice(`${name} added successfully.`)
+    }
+
+    setShowProductForm(false)
+    setEditingProduct(null)
+  }
+
+  function deleteProduct(product: Product) {
+    const isInCart = cart.some(
+      (item) => item.productId === product.id,
+    )
+
+    if (isInCart) {
+      showNotice('Remove this product from the current order before deleting it.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${product.name}?`,
+    )
+
+    if (!confirmed) return
+
+    setProducts((current) =>
+      current.filter((item) => item.id !== product.id),
+    )
+
+    showNotice(`${product.name} deleted successfully.`)
   }
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <a
-          className="brand"
-          href="#"
-          onClick={(event) => {
-            event.preventDefault()
-            setPage('Sell')
-          }}
-        >
-          <span className="brand-mark">B</span>
-          <span>BizTrack</span>
-          <small>POS</small>
-        </a>
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-mark">B</div>
+          <div>
+            <strong>BizTrack</strong>
+            <span>POS & Inventory</span>
+          </div>
+        </div>
 
         <nav className="main-nav">
-          {[
-            { name: 'Sell', icon: '＋' },
-            { name: 'Inventory', icon: '▤' },
-            { name: 'Sales', icon: '↗' },
-            { name: 'Insights', icon: '✦' },
-          ].map((item) => (
-            <button
-              key={item.name}
-              className={
-                page === item.name
-                  ? 'nav-link selected'
-                  : 'nav-link'
-              }
-              onClick={() => {
-                setPage(item.name)
-                setNotice('')
-              }}
-            >
-              <span>{item.icon}</span>
-              {item.name}
-            </button>
-          ))}
+          {(['Sell', 'Inventory', 'Sales', 'Insights'] as Page[]).map(
+            (item) => (
+              <button
+                key={item}
+                className={page === item ? 'nav-link active' : 'nav-link'}
+                onClick={() => {
+                  setPage(item)
+                  setNotice('')
+                }}
+              >
+                {item}
+                {item === 'Sell' && cartItemCount > 0 && (
+                  <span className="nav-count">{cartItemCount}</span>
+                )}
+              </button>
+            ),
+          )}
         </nav>
 
-        <div className="store-label">
-          <span className="online-dot"></span>
-          <span>My Store</span>
-          <span className="user-avatar">A</span>
+        <div className="user-profile">
+          <div className="user-avatar">A</div>
+          <div>
+            <strong>Admin</strong>
+            <span>Store manager</span>
+          </div>
         </div>
       </header>
 
-      <main className="workspace">
+      <main className="main-content">
         {page === 'Sell' && (
-          <div className="sell-layout">
-            <section className="catalogue">
+          <section className="sell-layout">
+            <div className="catalogue">
               <div className="section-heading">
                 <div>
                   <p className="overline">POINT OF SALE</p>
-                  <h1>New sale</h1>
+                  <h1>Sell products</h1>
                   <p className="muted">
-                    Browse products and select what the customer wants to buy.
+                    Select a product to view its details and add it to an order.
                   </p>
                 </div>
               </div>
 
-              <label className="product-search">
-                <span>⌕</span>
+              {notice && <div className="notice">{notice}</div>}
+
+              <div className="catalogue-tools">
                 <input
+                  type="search"
+                  placeholder="Search products..."
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search products by name..."
                 />
 
-                {search && (
-                  <button
-                    onClick={() => setSearch('')}
-                    aria-label="Clear search"
-                  >
-                    ×
-                  </button>
-                )}
-              </label>
+                <div className="category-filters">
+                  {categories.map((item) => (
+                    <button
+                      key={item}
+                      className={
+                        category === item
+                          ? 'category-chip selected'
+                          : 'category-chip'
+                      }
+                      onClick={() => setCategory(item)}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-              <div className="category-list">
-                {categories.map((item) => (
+              <div className="product-grid">
+                {filteredProducts.map((product) => (
                   <button
-                    key={item}
-                    className={
-                      category === item
-                        ? 'category-chip chosen'
-                        : 'category-chip'
-                    }
-                    onClick={() => setCategory(item)}
+                    className="product-card"
+                    key={product.id}
+                    onClick={() => openProductDetails(product)}
+                    disabled={product.stock === 0}
                   >
-                    {item}
+                    <div className="product-art">{product.emoji}</div>
+                    <div className="product-card-info">
+                      <span className="product-category">
+                        {product.category}
+                      </span>
+                      <strong>{product.name}</strong>
+                      <span className="product-price">
+                        {money(product.price)}
+                      </span>
+                      <span className="product-stock">
+                        {product.stock} in stock
+                      </span>
+                    </div>
+                    <span className="product-view-label">
+                      {product.stock === 0 ? 'Out of stock' : 'View details'}
+                    </span>
                   </button>
                 ))}
               </div>
 
-              <div className="product-grid">
-                {filteredProducts.map((product) => {
-                  const quantityInCart =
-                    cart.find(
-                      (item) => item.productId === product.id
-                    )?.quantity ?? 0
-
-                  const available = product.stock - quantityInCart
-
-                  return (
-                    <button
-                      key={product.id}
-                      className="product-card"
-                      onClick={() => openProductDetails(product)}
-                    >
-                      <span className="product-emoji">
-                        {product.emoji}
-                      </span>
-
-                      <span className="product-name">
-                        {product.name}
-                      </span>
-
-                      <span className="product-bottom">
-                        <strong>{money(product.price)}</strong>
-                        <small>
-                          {available} available
-                        </small>
-                      </span>
-
-                      <span className="product-view-label">
-                        View details 
-                      </span>
-
-                      {quantityInCart > 0 && (
-                        <span className="in-cart">
-                          {quantityInCart} in order
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-
-                {filteredProducts.length === 0 && (
-                  <p className="empty-state">
-                    No products found. Try another search.
-                  </p>
-                )}
-              </div>
-            </section>
+              {filteredProducts.length === 0 && (
+                <p className="empty-state">
+                  No products match your search.
+                </p>
+              )}
+            </div>
 
             <aside className="order-panel">
               <div className="order-heading">
                 <div>
-                  <p className="overline">CURRENT ORDER</p>
-                  <h2>Customer's order</h2>
+                  <p className="overline">CURRENT TRANSACTION</p>
+                  <h2>Current order</h2>
                 </div>
-
-                <span className="item-count">
-                  {totalItems} items
-                </span>
+                <span className="order-count">{cartItemCount} items</span>
               </div>
 
-              <div className="customer-row">
-                <span className="customer-icon">♙</span>
-
-                <div>
-                  <strong>Walk-in Customer</strong>
-                  <small>General customer</small>
+              {cartDetails.length === 0 ? (
+                <div className="empty-cart">
+                  <div className="empty-cart-icon">🛒</div>
+                  <strong>Your order is empty</strong>
+                  <p>Select products from the catalogue to get started.</p>
                 </div>
+              ) : (
+                <div className="cart-items">
+                  {cartDetails.map((item) => (
+                    <div className="cart-item" key={item.id}>
+                      <div className="cart-item-icon">{item.emoji}</div>
 
-                <button
-                  aria-label="Change customer"
-                  title="Customer selection coming soon"
-                >
-                  ⌄
-                </button>
-              </div>
-
-              <div className="order-items">
-                {cartItems.length === 0 ? (
-                  <div className="empty-cart">
-                    <span>🛍️</span>
-                    <strong>Your order is empty</strong>
-                    <p>Select a product to get started.</p>
-                  </div>
-                ) : (
-                  cartItems.map((item) => (
-                    <div
-                      className="order-item"
-                      key={item.productId}
-                    >
-                      <span className="cart-emoji">
-                        {item.product.emoji}
-                      </span>
-
-                      <div className="order-product">
-                        <strong>{item.product.name}</strong>
-                        <small>
-                          {money(item.product.price)} each
-                        </small>
+                      <div className="cart-item-details">
+                        <strong>{item.name}</strong>
+                        <span>{money(item.price)} each</span>
 
                         <div className="quantity-controls">
                           <button
-                            onClick={() =>
-                              changeQuantity(item.productId, -1)
-                            }
-                            aria-label="Decrease quantity"
+                            onClick={() => changeQuantity(item.id, -1)}
+                            aria-label={`Decrease ${item.name} quantity`}
                           >
                             −
                           </button>
-
                           <span>{item.quantity}</span>
-
                           <button
-                            onClick={() =>
-                              changeQuantity(item.productId, 1)
-                            }
-                            aria-label="Increase quantity"
-                            disabled={item.quantity >= item.product.stock}
+                            onClick={() => changeQuantity(item.id, 1)}
+                            aria-label={`Increase ${item.name} quantity`}
                           >
                             +
                           </button>
                         </div>
                       </div>
 
-                      <strong className="line-total">
-                        {money(
-                          item.product.price * item.quantity
-                        )}
-                      </strong>
+                      <div className="cart-item-total">
+                        <strong>{money(item.price * item.quantity)}</strong>
+                        <button
+                          className="remove-item"
+                          onClick={() => removeFromCart(item.id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
 
-              <div className="order-footer">
-                <div className="total-line">
+              <div className="order-summary">
+                <div>
                   <span>Subtotal</span>
-                  <strong>{money(total)}</strong>
+                  <strong>{money(cartTotal)}</strong>
                 </div>
-
-                <div className="total-line">
+                <div>
                   <span>Tax</span>
-                  <span>Included</span>
+                  <strong>{money(0)}</strong>
                 </div>
-
-                <div className="grand-total">
-                  <span>Total due</span>
-                  <strong>{money(total)}</strong>
+                <div className="order-total">
+                  <span>Total</span>
+                  <strong>{money(cartTotal)}</strong>
                 </div>
 
                 <button
@@ -525,19 +612,19 @@ function App() {
                   disabled={cart.length === 0}
                   onClick={() => setShowPayment(true)}
                 >
-                  Proceed to payment 
+                  Proceed to payment
                 </button>
 
                 <button
                   className="clear-button"
-                  onClick={() => setCart([])}
                   disabled={cart.length === 0}
+                  onClick={() => setCart([])}
                 >
                   Clear order
                 </button>
               </div>
             </aside>
-          </div>
+          </section>
         )}
 
         {page === 'Inventory' && (
@@ -551,8 +638,17 @@ function App() {
                 </p>
               </div>
 
-              <div className="inventory-count">
-                {products.length} products
+              <div className="inventory-actions">
+                <span className="inventory-count">
+                  {products.length} products
+                </span>
+
+                <button
+                  className="checkout-button"
+                  onClick={openAddProduct}
+                >
+                  + Add product
+                </button>
               </div>
             </div>
 
@@ -564,7 +660,7 @@ function App() {
                 <span>CATEGORY</span>
                 <span>SELLING PRICE</span>
                 <span>IN STOCK</span>
-                <span>ACTION</span>
+                <span>ACTIONS</span>
               </div>
 
               {products.map((product) => (
@@ -578,31 +674,50 @@ function App() {
 
                   <span
                     className={
-                      product.stock <= 5
-                        ? 'stock-low'
-                        : 'stock-good'
+                      product.stock <= 5 ? 'stock-low' : 'stock-good'
                     }
                   >
                     {product.stock} units
-
                     {product.stock <= 5 && (
                       <small>Low stock</small>
                     )}
                   </span>
 
-                  <button
-                    className="restock-button"
-                    onClick={() => addStock(product.id)}
-                  >
-                    ＋ Add 5
-                  </button>
+                  <div className="inventory-row-actions">
+                    <button
+                      className="restock-button"
+                      onClick={() => addStock(product.id)}
+                    >
+                      + Add 5
+                    </button>
+
+                    <button
+                      className="edit-button"
+                      onClick={() => openEditProduct(product)}
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      className="delete-button"
+                      onClick={() => deleteProduct(product)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
+
+              {products.length === 0 && (
+                <p className="empty-state">
+                  No products yet. Add your first product to get started.
+                </p>
+              )}
             </div>
 
             <p className="helper-text">
-              For this prototype, Add 5 simulates receiving new stock.
-              Stock changes are currently stored in browser memory.
+              Stock changes are currently stored in browser memory. They will
+              be saved permanently when we connect the backend.
             </p>
           </section>
         )}
@@ -611,42 +726,52 @@ function App() {
           <section className="simple-page">
             <div className="section-heading">
               <div>
-                <p className="overline">TRANSACTION RECORDS</p>
+                <p className="overline">TRANSACTION HISTORY</p>
                 <h1>Sales</h1>
                 <p className="muted">
-                  A record of completed customer orders.
+                  Review completed transactions from your store.
                 </p>
-              </div>
-
-              <div className="inventory-count">
-                {sales.length} transactions
               </div>
             </div>
 
-            <div className="sales-list">
-              <div className="sale-row sale-head">
-                <span>RECEIPT</span>
-                <span>TIME</span>
+            {notice && <div className="notice">{notice}</div>}
+
+            <div className="sales-summary">
+              <div className="summary-card">
+                <span>Recorded sales</span>
+                <strong>{sales.length}</strong>
+              </div>
+              <div className="summary-card">
+                <span>Total recorded revenue</span>
+                <strong>{money(todaySales)}</strong>
+              </div>
+            </div>
+
+            <div className="inventory-table">
+              <div className="sales-row sales-head">
+                <span>SALE ID</span>
+                <span>DATE / TIME</span>
                 <span>ITEMS</span>
                 <span>PAYMENT</span>
-                <span>AMOUNT</span>
+                <span>TOTAL</span>
               </div>
 
               {sales.map((sale) => (
-                <div className="sale-row" key={sale.id}>
-                  <strong>{sale.id}</strong>
+                <div className="sales-row" key={sale.id}>
+                  <strong>#{sale.id}</strong>
                   <span>{sale.time}</span>
                   <span>{sale.items}</span>
                   <span>{sale.method}</span>
                   <strong>{money(sale.amount)}</strong>
                 </div>
               ))}
-            </div>
 
-            <p className="helper-text">
-              Completed sales in this prototype are stored only until
-              the page is refreshed.
-            </p>
+              {sales.length === 0 && (
+                <p className="empty-state">
+                  No completed sales yet.
+                </p>
+              )}
+            </div>
           </section>
         )}
 
@@ -654,79 +779,102 @@ function App() {
           <section className="simple-page">
             <div className="section-heading">
               <div>
-                <p className="overline">HELPFUL BUSINESS UPDATES</p>
-                <h1>Business insights</h1>
+                <p className="overline">YOUR BUSINESS AT A GLANCE</p>
+                <h1>Insights</h1>
                 <p className="muted">
-                  A few useful things to help you stay on top of your shop.
+                  Useful signals to help you make better stock decisions.
                 </p>
               </div>
             </div>
 
-            <div className="insight-cards">
-              <article className="insight-card">
-                <span className="insight-symbol">📦</span>
+            <div className="insight-summary-grid">
+              <div className="insight-summary-card">
+                <span>Recorded revenue</span>
+                <strong>{money(todaySales)}</strong>
+                <small>Across {sales.length} recorded transactions</small>
+              </div>
 
+              <div className="insight-summary-card">
+                <span>Products in catalogue</span>
+                <strong>{products.length}</strong>
+                <small>Different products listed</small>
+              </div>
+
+              <div className="insight-summary-card">
+                <span>Low-stock products</span>
+                <strong>{lowStockProducts.length}</strong>
+                <small>Products with 5 units or fewer</small>
+              </div>
+            </div>
+
+            <div className="insights-section">
+              <div className="section-heading">
                 <div>
-                  <h3>Products running low</h3>
-                  <p>
-                    {lowStock.length} products have 5 or fewer units
-                    remaining. Consider restocking them soon.
+                  <h2>Stock that needs attention</h2>
+                  <p className="muted">
+                    These products may need restocking soon.
                   </p>
-
-                  <button onClick={() => setPage('Inventory')}>
-                    Review inventory 
-                  </button>
                 </div>
-              </article>
+              </div>
 
-              <article className="insight-card">
-                <span className="insight-symbol">🧾</span>
-
-                <div>
-                  <h3>Sales recorded</h3>
-                  <p>
-                    You have {sales.length} completed transactions
-                    in this demo session.
-                  </p>
-
-                  <button onClick={() => setPage('Sales')}>
-                    View sales 
-                  </button>
+              {lowStockProducts.length > 0 ? (
+                <div className="insight-list">
+                  {lowStockProducts.map((product) => (
+                    <div className="insight-item" key={product.id}>
+                      <div className="insight-product-icon">
+                        {product.emoji}
+                      </div>
+                      <div>
+                        <strong>{product.name}</strong>
+                        <span>{product.category}</span>
+                      </div>
+                      <div className="insight-stock">
+                        <strong>{product.stock} left</strong>
+                        <span>Consider restocking</span>
+                      </div>
+                      <button
+                        className="restock-button"
+                        onClick={() => addStock(product.id)}
+                      >
+                        + Add 5
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              </article>
+              ) : (
+                <p className="empty-state">
+                  All products have more than 5 units in stock.
+                </p>
+              )}
+            </div>
 
-              <article className="insight-card">
-                <span className="insight-symbol">💡</span>
+            <div className="insights-section">
+              <h2>Inventory overview</h2>
+              <p className="muted">
+                Current stock quantities across your catalogue.
+              </p>
 
-                <div>
-                  <h3>Keep stock accurate</h3>
-                  <p>
-                    Record new stock whenever deliveries arrive,
-                    and complete sales through the POS to update quantities.
-                  </p>
-
-                  <button onClick={() => setPage('Inventory')}>
-                    Manage stock 
-                  </button>
-                </div>
-              </article>
+              <div className="insight-list">
+                {products.map((product) => (
+                  <div className="insight-item" key={product.id}>
+                    <div className="insight-product-icon">
+                      {product.emoji}
+                    </div>
+                    <div>
+                      <strong>{product.name}</strong>
+                      <span>{product.category}</span>
+                    </div>
+                    <div className="insight-stock">
+                      <strong>{product.stock} units</strong>
+                      <span>{money(product.price)} each</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
         )}
       </main>
-
-      {notice && page === 'Sell' && (
-        <div className="toast" role="status">
-          {notice}
-
-          <button
-            onClick={() => setNotice('')}
-            aria-label="Dismiss"
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       {selectedProduct && (
         <div
@@ -752,9 +900,9 @@ function App() {
               {selectedProduct.emoji}
             </div>
 
-            <p className="overline">
+            <span className="product-category">
               {selectedProduct.category}
-            </p>
+            </span>
 
             <h2 id="product-details-title">
               {selectedProduct.name}
@@ -770,46 +918,30 @@ function App() {
 
             <div className="details-stock">
               <span>Available stock</span>
-
-              <strong
-                className={
-                  selectedProduct.stock <= 5
-                    ? 'stock-low'
-                    : 'stock-good'
-                }
-              >
-                {selectedProduct.stock} units
-              </strong>
+              <strong>{selectedProduct.stock} units</strong>
             </div>
 
             <div className="details-quantity">
               <span>Quantity</span>
-
               <div className="quantity-controls">
                 <button
                   onClick={() =>
                     setDetailQuantity((quantity) =>
-                      Math.max(1, quantity - 1)
+                      Math.max(1, quantity - 1),
                     )
                   }
                   disabled={detailQuantity <= 1}
-                  aria-label="Decrease quantity"
                 >
                   −
                 </button>
-
                 <span>{detailQuantity}</span>
-
                 <button
                   onClick={() =>
                     setDetailQuantity((quantity) =>
-                      Math.min(selectedProduct.stock, quantity + 1)
+                      Math.min(selectedProduct.stock, quantity + 1),
                     )
                   }
-                  disabled={
-                    detailQuantity >= selectedProduct.stock
-                  }
-                  aria-label="Increase quantity"
+                  disabled={detailQuantity >= selectedProduct.stock}
                 >
                   +
                 </button>
@@ -819,15 +951,9 @@ function App() {
             <button
               className="checkout-button"
               disabled={selectedProduct.stock === 0}
-              onClick={() =>
-                addToCart(selectedProduct, detailQuantity)
-              }
+              onClick={() => addToCart(selectedProduct, detailQuantity)}
             >
-              {selectedProduct.stock === 0
-                ? 'Out of stock'
-                : `Add to order · ${money(
-                    selectedProduct.price * detailQuantity
-                  )}`}
+              Add to order · {money(selectedProduct.price * detailQuantity)}
             </button>
 
             <button
@@ -840,6 +966,169 @@ function App() {
         </div>
       )}
 
+      {showProductForm && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setShowProductForm(false)
+            setEditingProduct(null)
+          }}
+        >
+          <section
+            className="product-form-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="product-form-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => {
+                setShowProductForm(false)
+                setEditingProduct(null)
+              }}
+              aria-label="Close product form"
+            >
+              ×
+            </button>
+
+            <p className="overline">PRODUCT MANAGEMENT</p>
+            <h2 id="product-form-title">
+              {editingProduct ? 'Edit product' : 'Add a product'}
+            </h2>
+            <p className="muted">
+              Enter the product details below.
+            </p>
+
+            <form
+              className="product-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                saveProduct()
+              }}
+            >
+              <label>
+                Product name
+                <input
+                  type="text"
+                  value={productForm.name}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      name: event.target.value,
+                    }))
+                  }
+                  placeholder="e.g. Maize flour 2kg"
+                  required
+                />
+              </label>
+
+              <label>
+                Category
+                <input
+                  type="text"
+                  value={productForm.category}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      category: event.target.value,
+                    }))
+                  }
+                  placeholder="e.g. Groceries"
+                  required
+                />
+              </label>
+
+              <div className="product-form-row">
+                <label>
+                  Selling price (KSh)
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={productForm.price}
+                    onChange={(event) =>
+                      setProductForm((current) => ({
+                        ...current,
+                        price: event.target.value,
+                      }))
+                    }
+                    placeholder="0.00"
+                    required
+                  />
+                </label>
+
+                <label>
+                  Stock quantity
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={productForm.stock}
+                    onChange={(event) =>
+                      setProductForm((current) => ({
+                        ...current,
+                        stock: event.target.value,
+                      }))
+                    }
+                    placeholder="0"
+                    required
+                  />
+                </label>
+              </div>
+
+              <label>
+                Product emoji
+                <input
+                  type="text"
+                  value={productForm.emoji}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      emoji: event.target.value,
+                    }))
+                  }
+                  placeholder="📦"
+                />
+              </label>
+
+              <label>
+                Description
+                <textarea
+                  value={productForm.description}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      description: event.target.value,
+                    }))
+                  }
+                  placeholder="A short description of the product..."
+                  rows={3}
+                  required
+                />
+              </label>
+
+              <div className="product-form-actions">
+                <button
+                  type="button"
+                  className="clear-button"
+                  onClick={() => {
+                    setShowProductForm(false)
+                    setEditingProduct(null)
+                  }}
+                >
+                  Cancel
+                </button>
+
+                <button type="submit" className="checkout-button">
+                  {editingProduct ? 'Save changes' : 'Add product'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
       {showPayment && (
         <div
           className="modal-backdrop"
@@ -847,51 +1136,42 @@ function App() {
         >
           <section
             className="payment-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-title"
             onClick={(event) => event.stopPropagation()}
           >
             <button
               className="modal-close"
               onClick={() => setShowPayment(false)}
+              aria-label="Close payment"
             >
               ×
             </button>
 
-            <p className="overline">CHECKOUT</p>
-            <h2>Receive payment</h2>
-
+            <p className="overline">COMPLETE TRANSACTION</p>
+            <h2 id="payment-title">Payment</h2>
             <p className="muted">
-              Choose how the customer is paying.
+              Select how the customer is paying.
             </p>
 
             <div className="payment-total">
-              <span>Total to pay</span>
-              <strong>{money(total)}</strong>
+              <span>Amount due</span>
+              <strong>{money(cartTotal)}</strong>
             </div>
 
-            <div className="payment-options">
-              {['M-Pesa', 'Cash', 'Card'].map((method) => (
+            <div className="payment-methods">
+              {['Cash', 'M-Pesa', 'Card'].map((method) => (
                 <button
                   key={method}
                   className={
                     paymentMethod === method
-                      ? 'payment-option chosen'
-                      : 'payment-option'
+                      ? 'payment-method selected'
+                      : 'payment-method'
                   }
                   onClick={() => setPaymentMethod(method)}
                 >
-                  <span>
-                    {method === 'M-Pesa'
-                      ? '📱'
-                      : method === 'Cash'
-                        ? '💵'
-                        : '💳'}
-                  </span>
-
                   {method}
-
-                  {paymentMethod === method && (
-                    <span className="checkmark">✓</span>
-                  )}
                 </button>
               ))}
             </div>
@@ -900,12 +1180,15 @@ function App() {
               className="checkout-button"
               onClick={completeSale}
             >
-              Confirm demo payment
+              Complete sale
             </button>
 
-            <p className="demo-note">
-              Demo only — no real payment will be processed.
-            </p>
+            <button
+              className="clear-button"
+              onClick={() => setShowPayment(false)}
+            >
+              Go back
+            </button>
           </section>
         </div>
       )}
