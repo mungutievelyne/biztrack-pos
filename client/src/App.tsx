@@ -1,13 +1,20 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
+import { api, type ApiCategory } from './api'
+
+const TEST_CASHIER_ID = 'cmxanrmb300005xrb5j7neit1'
 
 type Page = 'Sell' | 'Inventory' | 'Sales' | 'Insights'
 
 type Product = {
-  id: number
+  id: string
   name: string
   category: string
+  categoryId: string
+  sku: string
+  costPrice: number
+  minStockLevel: number
   price: number
   stock: number
   emoji: string
@@ -15,107 +22,27 @@ type Product = {
 }
 
 type CartItem = {
-  productId: number
+  productId: string
   quantity: number
 }
 
 type Sale = {
-  id: number
+  id: string
+  receiptNumber?: string
   amount: number
   method: string
   items: number
   time: string
 }
 
-const initialProducts: Product[] = [
-  {
-    id: 1,
-    name: 'Fresh Milk 500ml',
-    category: 'Groceries',
-    price: 65,
-    stock: 24,
-    emoji: '🥛',
-    description: 'Fresh, quality milk for everyday use.',
-  },
-  {
-    id: 2,
-    name: 'White Bread',
-    category: 'Bakery',
-    price: 70,
-    stock: 18,
-    emoji: '🍞',
-    description: 'Soft, freshly baked white bread.',
-  },
-  {
-    id: 3,
-    name: 'Sugar 1kg',
-    category: 'Groceries',
-    price: 180,
-    stock: 12,
-    emoji: '🍚',
-    description: 'Quality household white sugar.',
-  },
-  {
-    id: 4,
-    name: 'Cooking Oil 1L',
-    category: 'Groceries',
-    price: 320,
-    stock: 8,
-    emoji: '🫒',
-    description: 'Cooking oil for everyday meal preparation.',
-  },
-  {
-    id: 5,
-    name: ' Bottled Water 1L',
-    category: 'Drinks',
-    price: 60,
-    stock: 30,
-    emoji: '💧',
-    description: 'Refreshing bottled drinking water.',
-  },
-  {
-    id: 6,
-    name: 'Bathing Soap',
-    category: 'Personal Care',
-    price: 100,
-    stock: 5,
-    emoji: '🧼',
-    description: 'Everyday bathing soap.',
-  },
-  {
-    id: 7,
-    name: 'Toothpaste',
-    category: 'Personal Care',
-    price: 150,
-    stock: 3,
-    emoji: '🪥',
-    description: 'Daily toothpaste for oral hygiene.',
-  },
-  {
-    id: 8,
-    name: 'Potato Crisps',
-    category: 'Snacks',
-    price: 50,
-    stock: 16,
-    emoji: '🍟',
-    description: 'Crispy and tasty potato snack.',
-  },
-]
-
-const initialSales: Sale[] = [
-  { id: 1001, amount: 450, method: 'Cash', items: 4, time: 'Today, 9:15 AM' },
-  { id: 1002, amount: 780, method: 'M-Pesa', items: 5, time: 'Today, 10:32 AM' },
-  { id: 1003, amount: 250, method: 'Cash', items: 2, time: 'Today, 11:08 AM' },
-]
-
 const money = (amount: number) =>
   `KSh ${amount.toLocaleString('en-KE')}`
 
 function App() {
   const [page, setPage] = useState<Page>('Sell')
-  const [products, setProducts] = useState<Product[]>(initialProducts)
+  const [products, setProducts] = useState<Product[]>([])
   const [cart, setCart] = useState<CartItem[]>([])
-  const [sales, setSales] = useState<Sale[]>(initialSales)
+  const [sales, setSales] = useState<Sale[]>([])
 
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -131,7 +58,9 @@ function App() {
 
   const [productForm, setProductForm] = useState({
     name: '',
-    category: '',
+    categoryId: '',
+    sku: '',
+    costPrice: '',
     price: '',
     stock: '',
     emoji: '📦',
@@ -139,10 +68,70 @@ function App() {
   })
 
   const [notice, setNotice] = useState('')
+  const [categoryOptions, setCategoryOptions] = useState<ApiCategory[]>([])
+
+  async function refreshStoreData() {
+    try {
+      const [apiCategories, apiProducts, apiSales] = await Promise.all([
+        api.getCategories(),
+        api.getProducts(),
+        api.getSales(),
+      ])
+
+      setCategoryOptions(apiCategories)
+
+      setProducts(
+        apiProducts
+          .filter((product) => product.isActive)
+          .map((product) => ({
+            id: product.id,
+            name: product.name,
+            category: product.category?.name ?? 'Uncategorized',
+            categoryId: product.categoryId,
+            sku: product.sku,
+            costPrice: Number(product.costPrice),
+            minStockLevel: product.minStockLevel,
+            price: Number(product.sellingPrice),
+            stock: product.stockQuantity,
+            emoji: '📦',
+            description: product.description ?? '',
+          })),
+      )
+
+      setSales(
+        apiSales.map((sale) => ({
+          id: sale.id,
+          receiptNumber: sale.receiptNumber,
+          amount: Number(sale.total),
+          method: {
+            CASH: 'Cash',
+            MPESA: 'M-Pesa',
+            CARD: 'Card',
+            OTHER: 'Other',
+          }[sale.paymentMethod],
+          items: sale.items.reduce(
+            (total, item) => total + item.quantity,
+            0,
+          ),
+          time: new Date(sale.createdAt).toLocaleString(),
+        })),
+      )
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? `Could not load store data: ${error.message}`
+          : 'Could not load store data.',
+      )
+    }
+  }
+
+  useEffect(() => {
+    void refreshStoreData()
+  }, [])
 
   const categories = [
     'All',
-    ...new Set(products.map((product) => product.category)),
+    ...categoryOptions.map((item) => item.name),
   ]
 
   const filteredProducts = products.filter((product) => {
@@ -175,19 +164,8 @@ function App() {
 
   const todaySales = sales.reduce((total, sale) => total + sale.amount, 0)
 
-  const lowStockProducts = products.filter((product) => product.stock <= 5)
+  const lowStockProducts = products.filter((product) => product.stock <= product.minStockLevel)
 
-  const topSellingProducts = useMemo(() => {
-    const quantities = new Map<number, number>()
-
-    sales.forEach((sale) => {
-      // Demo sales are used for the sales summary.
-      // Product-level sales tracking will be connected to the backend later.
-      quantities.set(sale.id, sale.items)
-    })
-
-    return quantities
-  }, [sales])
 
   function showNotice(message: string) {
     setNotice(message)
@@ -229,7 +207,7 @@ function App() {
     showNotice(`${product.name} added to the order.`)
   }
 
-  function changeQuantity(productId: number, change: number) {
+  function changeQuantity(productId: string, change: number) {
     setCart((current) =>
       current
         .map((item) => {
@@ -249,56 +227,68 @@ function App() {
     )
   }
 
-  function removeFromCart(productId: number) {
+  function removeFromCart(productId: string) {
     setCart((current) =>
       current.filter((item) => item.productId !== productId),
     )
   }
 
-  function completeSale() {
+  async function completeSale() {
     if (cart.length === 0) {
       showNotice('Your order is empty.')
       return
     }
 
-    const sale: Sale = {
-      id: Date.now(),
-      amount: cartTotal,
-      method: paymentMethod,
-      items: cartItemCount,
-      time: new Date().toLocaleString(),
+    const paymentMethods = {
+      Cash: 'CASH',
+      'M-Pesa': 'MPESA',
+      Card: 'CARD',
+    } as const
+
+    try {
+      await api.createSale({
+        userId: TEST_CASHIER_ID,
+        paymentMethod: paymentMethods[
+          paymentMethod as keyof typeof paymentMethods
+        ] ?? 'CASH',
+        items: cart.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      })
+
+      setCart([])
+      setShowPayment(false)
+      setPage('Sell')
+      await refreshStoreData()
+      showNotice('Sale completed and saved successfully!')
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? `Sale could not be completed: ${error.message}`
+          : 'Sale could not be completed.',
+      )
     }
-
-    setSales((current) => [sale, ...current])
-
-    setProducts((current) =>
-      current.map((product) => {
-        const soldItem = cart.find(
-          (item) => item.productId === product.id,
-        )
-
-        return soldItem
-          ? { ...product, stock: product.stock - soldItem.quantity }
-          : product
-      }),
-    )
-
-    setCart([])
-    setShowPayment(false)
-    setPage('Sell')
-    showNotice('Sale completed successfully!')
   }
 
-  function addStock(productId: number) {
-    setProducts((current) =>
-      current.map((product) =>
-        product.id === productId
-          ? { ...product, stock: product.stock + 5 }
-          : product,
-      ),
-    )
+  async function addStock(productId: string) {
+    try {
+      await api.restock({
+        productId,
+        quantity: 5,
+        note: 'Manual restock - 5 units',
+        userId: TEST_CASHIER_ID,
+      })
 
-    showNotice('5 units added to stock.')
+      await refreshStoreData()
+      showNotice('5 units added and saved successfully.')
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? `Restock failed: ${error.message}`
+          : 'Restock failed.',
+      )
+    }
   }
 
   function openAddProduct() {
@@ -306,7 +296,9 @@ function App() {
 
     setProductForm({
       name: '',
-      category: '',
+      categoryId: categoryOptions[0]?.id ?? '',
+      sku: '',
+      costPrice: '',
       price: '',
       stock: '',
       emoji: '📦',
@@ -321,7 +313,9 @@ function App() {
 
     setProductForm({
       name: product.name,
-      category: product.category,
+      categoryId: product.categoryId,
+      sku: product.sku,
+      costPrice: String(product.costPrice),
       price: String(product.price),
       stock: String(product.stock),
       emoji: product.emoji,
@@ -331,22 +325,33 @@ function App() {
     setShowProductForm(true)
   }
 
-  function saveProduct() {
+  async function saveProduct() {
     const name = productForm.name.trim()
-    const productCategory = productForm.category.trim()
+    const sku = productForm.sku.trim()
+    const categoryId = productForm.categoryId
     const description = productForm.description.trim()
-    const price = Number(productForm.price)
-    const stock = Number(productForm.stock)
+    const costPrice = Number(productForm.costPrice)
+    const sellingPrice = Number(productForm.price)
+    const stockQuantity = Number(productForm.stock)
 
-    if (!name || !productCategory || !description) {
-      showNotice('Please complete all product fields.')
+    if (!name || !sku || !categoryId) {
+      showNotice('Enter a product name, SKU and category.')
+      return
+    }
+
+    if (
+      productForm.costPrice.trim() === '' ||
+      !Number.isFinite(costPrice) ||
+      costPrice < 0
+    ) {
+      showNotice('Enter a valid cost price.')
       return
     }
 
     if (
       productForm.price.trim() === '' ||
-      !Number.isFinite(price) ||
-      price <= 0
+      !Number.isFinite(sellingPrice) ||
+      sellingPrice <= 0
     ) {
       showNotice('Enter a valid selling price greater than zero.')
       return
@@ -354,51 +359,49 @@ function App() {
 
     if (
       productForm.stock.trim() === '' ||
-      !Number.isInteger(stock) ||
-      stock < 0
+      !Number.isInteger(stockQuantity) ||
+      stockQuantity < 0
     ) {
       showNotice('Enter a valid whole number for stock.')
       return
     }
 
-    if (editingProduct) {
-      setProducts((current) =>
-        current.map((product) =>
-          product.id === editingProduct.id
-            ? {
-                ...product,
-                name,
-                category: productCategory,
-                description,
-                price,
-                stock,
-                emoji: productForm.emoji || '📦',
-              }
-            : product,
-        ),
-      )
-
-      showNotice(`${name} updated successfully.`)
-    } else {
-      const newProduct: Product = {
-        id: Date.now(),
+    try {
+      const payload = {
         name,
-        category: productCategory,
+        sku,
         description,
-        price,
-        stock,
-        emoji: productForm.emoji || '📦',
+        costPrice,
+        sellingPrice,
+        stockQuantity,
+        minStockLevel: editingProduct?.minStockLevel ?? 5,
+        categoryId,
       }
 
-      setProducts((current) => [...current, newProduct])
-      showNotice(`${name} added successfully.`)
-    }
+      if (editingProduct) {
+        await api.updateProduct(editingProduct.id, payload)
+      } else {
+        await api.createProduct(payload)
+      }
 
-    setShowProductForm(false)
-    setEditingProduct(null)
+      await refreshStoreData()
+      setShowProductForm(false)
+      setEditingProduct(null)
+      showNotice(
+        editingProduct
+          ? `${name} updated successfully.`
+          : `${name} added successfully.`,
+      )
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? `Could not save product: ${error.message}`
+          : 'Could not save product.',
+      )
+    }
   }
 
-  function deleteProduct(product: Product) {
+  async function deleteProduct(product: Product) {
     const isInCart = cart.some(
       (item) => item.productId === product.id,
     )
@@ -409,16 +412,22 @@ function App() {
     }
 
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${product.name}?`,
+      `Are you sure you want to deactivate ${product.name}?`,
     )
 
     if (!confirmed) return
 
-    setProducts((current) =>
-      current.filter((item) => item.id !== product.id),
-    )
-
-    showNotice(`${product.name} deleted successfully.`)
+    try {
+      await api.deleteProduct(product.id)
+      await refreshStoreData()
+      showNotice(`${product.name} deactivated successfully.`)
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? `Could not deactivate product: ${error.message}`
+          : 'Could not deactivate product.',
+      )
+    }
   }
 
   return (
@@ -674,11 +683,11 @@ function App() {
 
                   <span
                     className={
-                      product.stock <= 5 ? 'stock-low' : 'stock-good'
+                      product.stock <= product.minStockLevel ? 'stock-low' : 'stock-good'
                     }
                   >
                     {product.stock} units
-                    {product.stock <= 5 && (
+                    {product.stock <= product.minStockLevel && (
                       <small>Low stock</small>
                     )}
                   </span>
@@ -716,8 +725,7 @@ function App() {
             </div>
 
             <p className="helper-text">
-              Stock changes are currently stored in browser memory. They will
-              be saved permanently when we connect the backend.
+              Product and stock changes are saved to your database.
             </p>
           </section>
         )}
@@ -758,7 +766,7 @@ function App() {
 
               {sales.map((sale) => (
                 <div className="sales-row" key={sale.id}>
-                  <strong>#{sale.id}</strong>
+                  <strong>#{sale.receiptNumber ?? sale.id}</strong>
                   <span>{sale.time}</span>
                   <span>{sale.items}</span>
                   <span>{sale.method}</span>
@@ -803,7 +811,7 @@ function App() {
               <div className="insight-summary-card">
                 <span>Low-stock products</span>
                 <strong>{lowStockProducts.length}</strong>
-                <small>Products with 5 units or fewer</small>
+                <small>Products at or below their minimum stock level</small>
               </div>
             </div>
 
@@ -1024,17 +1032,56 @@ function App() {
               </label>
 
               <label>
-                Category
+                SKU
                 <input
                   type="text"
-                  value={productForm.category}
+                  value={productForm.sku}
                   onChange={(event) =>
                     setProductForm((current) => ({
                       ...current,
-                      category: event.target.value,
+                      sku: event.target.value,
                     }))
                   }
-                  placeholder="e.g. Groceries"
+                  placeholder="e.g. MF-002"
+                  required
+                />
+              </label>
+
+              <label>
+                Category
+                <select
+                  value={productForm.categoryId}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      categoryId: event.target.value,
+                    }))
+                  }
+                  required
+                >
+                  <option value="">Choose a category</option>
+                  {categoryOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Cost price (KSh)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={productForm.costPrice}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      costPrice: event.target.value,
+                    }))
+                  }
+                  placeholder="0.00"
                   required
                 />
               </label>
